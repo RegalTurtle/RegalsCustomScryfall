@@ -125,6 +125,13 @@ const addGame = async (userId: ObjectId, input: GameCreateInput): Promise<string
     if (turnNumber < 1) throw new Error("turnNumber must be at least 1");
   }
 
+  const rawTurnsPlayed = input.turnsPlayed;
+  let turnsPlayed: number | null = null;
+  if (rawTurnsPlayed !== undefined && rawTurnsPlayed !== null && rawTurnsPlayed !== "") {
+    turnsPlayed = validation.verifyInteger(Number(rawTurnsPlayed), "turnsPlayed");
+    if (turnsPlayed < 1) throw new Error("turnsPlayed must be at least 1");
+  }
+
   const deckName = validation.verifyStr(input.deckName, "deckName");
   const notes = typeof input.notes === "string" ? input.notes : "";
   const now = new Date();
@@ -135,6 +142,7 @@ const addGame = async (userId: ObjectId, input: GameCreateInput): Promise<string
     result,
     numPlayers,
     turnNumber,
+    turnsPlayed,
     deckName,
     notes,
     createdAt: now,
@@ -176,6 +184,13 @@ const updateGame = async (userId: ObjectId, gameId: string, input: GameCreateInp
     if (turnNumber < 1) throw new Error("turnNumber must be at least 1");
   }
 
+  const rawTurnsPlayed = input.turnsPlayed;
+  let turnsPlayed: number | null = null;
+  if (rawTurnsPlayed !== undefined && rawTurnsPlayed !== null && rawTurnsPlayed !== "") {
+    turnsPlayed = validation.verifyInteger(Number(rawTurnsPlayed), "turnsPlayed");
+    if (turnsPlayed < 1) throw new Error("turnsPlayed must be at least 1");
+  }
+
   const deckName = validation.verifyStr(input.deckName, "deckName");
   const notes = typeof input.notes === "string" ? input.notes : "";
 
@@ -185,6 +200,7 @@ const updateGame = async (userId: ObjectId, gameId: string, input: GameCreateInp
     result,
     numPlayers,
     turnNumber,
+    turnsPlayed,
     deckName,
     notes,
     updatedAt: new Date(),
@@ -216,6 +232,7 @@ const updateGame = async (userId: ObjectId, gameId: string, input: GameCreateInp
       result,
       numPlayers,
       turnNumber,
+      turnsPlayed,
       deckName,
       notes,
       updatedAt: updateFields.updatedAt,
