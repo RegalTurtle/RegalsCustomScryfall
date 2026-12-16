@@ -29,6 +29,7 @@ export default function GameFormModal({ decks = [], initialDeck, game, lockDeck,
   const [result, setResult] = useState<GameResult>(game?.result ?? "win");
   const [numPlayers, setNumPlayers] = useState(game?.numPlayers ?? 4);
   const [turnNumber, setTurnNumber] = useState(game?.turnNumber?.toString() ?? "");
+  const [turnsPlayed, setTurnsPlayed] = useState(game?.turnsPlayed?.toString() ?? "");
   const [notes, setNotes] = useState(game?.notes ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -66,6 +67,7 @@ export default function GameFormModal({ decks = [], initialDeck, game, lockDeck,
           result,
           numPlayers,
           turnNumber: turnNumber ? Number(turnNumber) : null,
+          turnsPlayed: turnsPlayed ? Number(turnsPlayed) : null,
           notes,
         }),
       });
@@ -138,8 +140,12 @@ export default function GameFormModal({ decks = [], initialDeck, game, lockDeck,
             <input type="number" min={1} value={numPlayers} onChange={(e) => setNumPlayers(Math.max(1, Number(e.target.value)))} className="w-full rounded border p-2" required />
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm font-medium">Turn number</span>
+            <span className="mb-1 block text-sm font-medium">Seat / turn order (optional)</span>
             <input type="number" min={1} value={turnNumber} onChange={(e) => setTurnNumber(e.target.value)} className="w-full rounded border p-2" />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium">Turns played (optional)</span>
+            <input type="number" min={1} value={turnsPlayed} onChange={(e) => setTurnsPlayed(e.target.value)} className="w-full rounded border p-2" />
           </label>
           <label className="block">
             <span className="mb-1 block text-sm font-medium">Deck link</span>
