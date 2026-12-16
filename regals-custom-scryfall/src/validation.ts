@@ -252,7 +252,7 @@ const verifyMongoId = (id: string): ObjectId => {
 const verifyInteger = (num: number, type: string): number => {
   if (typeof num !== "number") throw new Error(`${type} must be a number`);
   if (isNaN(num)) throw new Error(`${type} must not be NaN`);
-  if (!Number.isInteger) throw new Error(`${type} must be an integer`);
+  if (!Number.isInteger(num)) throw new Error(`${type} must be an integer`);
   return num;
 }
 

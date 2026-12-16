@@ -10,6 +10,7 @@ export interface Game {
   result: GameResult;
   numPlayers: number;
   turnNumber?: number | null;
+  turnsPlayed?: number | null;
   deckId?: ObjectId;
   deckName: string;
   deckLink?: string;
@@ -44,6 +45,7 @@ export type GameCreateInput = {
   result: GameResult;
   numPlayers: number;
   turnNumber?: number | string | null;
+  turnsPlayed?: number | string | null;
   deckId?: string;
   deckName: string;
   deckLink?: string;

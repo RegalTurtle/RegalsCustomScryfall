@@ -209,7 +209,7 @@ export default function GamesPage() {
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="text-2xl font-semibold">Games</h1>
-            <p className="text-sm text-teal-100/80">Track date, format, result, players, turn, deck, and notes.</p>
+            <p className="text-sm text-teal-100/80">Track date, format, result, seat order, turns played, deck, and notes.</p>
           </div>
           {canAddGames && (
             <button
@@ -344,14 +344,15 @@ export default function GamesPage() {
         </section>
 
         <section className="overflow-x-auto rounded bg-teal-950/40">
-          <table className="w-full min-w-[920px] text-left text-sm">
+          <table className="w-full min-w-[1020px] text-left text-sm">
             <thead className="border-b border-teal-700/60 text-teal-100">
               <tr>
                 <th className="px-3 py-2">Date</th>
                 <th className="px-3 py-2">Format</th>
                 <th className="px-3 py-2">Result</th>
                 <th className="px-3 py-2">Players</th>
-                <th className="px-3 py-2">Turn</th>
+                <th className="px-3 py-2">Seat / turn order</th>
+                <th className="px-3 py-2">Turns played</th>
                 <th className="px-3 py-2">Deck</th>
                 <th className="px-3 py-2">Notes</th>
                 {canAddGames && <th className="px-3 py-2"></th>}
@@ -359,9 +360,9 @@ export default function GamesPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={canAddGames ? 8 : 7} className="px-3 py-6 text-center text-teal-100/80">Loading games...</td></tr>
+                <tr><td colSpan={canAddGames ? 9 : 8} className="px-3 py-6 text-center text-teal-100/80">Loading games...</td></tr>
               ) : games.length === 0 ? (
-                <tr><td colSpan={canAddGames ? 8 : 7} className="px-3 py-6 text-center text-teal-100/80">No games logged yet.</td></tr>
+                <tr><td colSpan={canAddGames ? 9 : 8} className="px-3 py-6 text-center text-teal-100/80">No games logged yet.</td></tr>
               ) : (
                 games.map(game => (
                   <tr key={game._id} className="border-b border-teal-800/70 last:border-0">
@@ -374,6 +375,7 @@ export default function GamesPage() {
                     </td>
                     <td className="px-3 py-2">{game.numPlayers}</td>
                     <td className="px-3 py-2">{game.turnNumber ?? ""}</td>
+                    <td className="px-3 py-2">{game.turnsPlayed ?? ""}</td>
                     <td className="px-3 py-2">
                       {game.deckId ? (
                         <Link href={`/decks/${game.deckId}`} className="font-medium text-teal-100 underline-offset-2 hover:underline">
