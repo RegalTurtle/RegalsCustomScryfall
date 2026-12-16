@@ -867,7 +867,7 @@ const findPublicDeck = async (deckId: string) => {
   const deck = await collection.findOne(
     { _id: new ObjectId(deckId), isPublic: true },
     { projection: {
-      userId: 1, name: 1, owner: 1, format: 1, publicOptions: 1,
+      userId: 1, name: 1, owner: 1, format: 1, bracket: 1, publicOptions: 1,
       cards: 1, sideboard: 1, maybeboard: 1, wishlist: 1, changes: 1,
     } }
   );
@@ -891,6 +891,7 @@ const findPublicDeck = async (deckId: string) => {
 
   return {
     name: deck.name, owner: deck.owner, format: deck.format,
+    ...(deck.bracket != null && { bracket: deck.bracket }),
     cards: deck.cards.map(publicCard),
     sideboard: (deck.sideboard ?? []).map(publicCard),
     ...(options?.maybeboards === true && {

@@ -1,6 +1,7 @@
 "use client"
 
 import type deckData from "@/data/decks";
+import { deckFormatLabel } from "@/utils/edhBracket";
 import authorization from "@/authorization";
 import CardAddSystem from "@/components/CardAddSystem";
 import CardEditModal from "@/components/CardEditModal";
@@ -341,7 +342,7 @@ function buildCardFromScryfall(card: ScryfallCard): Card {
 
 type DisplayGame = Pick<SerializedGame, "date" | "format" | "result" | "numPlayers" | "turnNumber"> &
   Partial<Pick<SerializedGame, "_id" | "notes">>;
-type DeckDetailsData = Pick<Deck, "_id" | "name" | "format" | "owner" | "isPublic" | "link" |
+type DeckDetailsData = Pick<Deck, "_id" | "name" | "format" | "bracket" | "owner" | "isPublic" | "link" |
   "notes" | "cards" | "sideboard" | "wishlist" | "maybeboard"> & { changes: Pick<Deck["changes"][number], "cardIn" | "cardOut">[] };
 type PublicDeck = NonNullable<Awaited<ReturnType<typeof deckData.findPublicDeck>>>;
 
@@ -805,7 +806,7 @@ export default function DeckDetails({ publicDeck }: { publicDeck?: PublicDeck })
         <div className="text-center mx-auto">
           <h1 className="text-xl font-bold">{deck.name}</h1>
           <p>Owner: {deck.owner}</p>
-          <p>Format: {deck.format ?? "Unknown"}</p>
+          <p>Format: {deckFormatLabel(deck)}</p>
         </div>
 
         {/* Settings Button on the Right */}

@@ -450,12 +450,15 @@ test('EDH brackets are optional, editable and cleared on format changes', async 
   assert.equal(response.status, 201);
   const { objId } = await response.json();
   const save = (bracket, format = 'EDH') => route('decks/[deck_id]/settings').POST(
-    request('/', { ...body, format, bracket }), params({ deck_id: objId }));
+    request('/', { ...body, format, bracket, isPublic: true }), params({ deck_id: objId }));
+  const { deckFormatLabel } = require('@/utils/edhBracket');
   const read = async () => (await decks.getDeckOverviews(a)).find(d => String(d._id) === objId).bracket;
   assert.equal(await read(), 1);
   await save(5);
   assert.equal(await read(), 5);
+  assert.equal(deckFormatLabel(await decks.findPublicDeck(objId)), 'EDH (B5)');
   await save(null);
+  assert.equal(deckFormatLabel(await decks.findPublicDeck(objId)), 'EDH');
   assert.equal(await read(), undefined);
   await save(3);
   await save(undefined, 'Modern');

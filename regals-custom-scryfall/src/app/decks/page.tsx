@@ -3,7 +3,7 @@ import { deckBorderStyle, normalizeColorId, monoColorGroups, twoColorGroups, thr
 import authorization from "@/authorization";
 import RegalsMagicHeader from "@/components/RegalsMagicHeader";
 import { Deck } from "@/types";
-import { isEdh } from "@/utils/edhBracket";
+import { deckFormatLabel } from "@/utils/edhBracket";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -24,7 +24,7 @@ function formatDeckWinPercent(stats?: DeckOverviewStats): string {
 
 function DeckCard({ deck, stats }: { deck: Deck, stats?: DeckOverviewStats }) {
   const gamesPlayed = stats?.gamesPlayed ?? 0;
-  const format = deck.bracket && isEdh(deck.format) ? `EDH (B${deck.bracket})` : deck.format;
+  const format = deckFormatLabel(deck);
 
   return (
     <Link
