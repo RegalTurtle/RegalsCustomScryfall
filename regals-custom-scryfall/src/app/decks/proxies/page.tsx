@@ -193,6 +193,12 @@ export default function ProxyReportPage() {
             >
               Compare CSV
             </Link>
+            <Link
+              href="/decks/proxies/scan"
+              className="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-indigo-500"
+            >
+              Scan a list
+            </Link>
           </div>
 
           {loading && <p>Loading...</p>}
