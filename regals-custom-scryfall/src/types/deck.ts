@@ -24,6 +24,7 @@ export interface Deck {
   colorId?: string;
   mainForColorIdentity?: boolean;
   format: string;
+  bracket?: number;
   games: Array<Game>;
   wins: number;
   losses: number;

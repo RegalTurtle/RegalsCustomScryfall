@@ -26,6 +26,7 @@ export async function POST(
       body.together !== false,
       body.isPublic,
       body.publicOptions,
+      body.bracket,
     );
 
     return NextResponse.json({ message: "Deck settings updated" }, { status: 200 });

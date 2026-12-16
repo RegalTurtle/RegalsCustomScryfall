@@ -442,3 +442,26 @@ test('public sections are independently opt-in and settings stay owner-only', as
     assert.doesNotMatch(JSON.stringify(view), /Private game note|"(userId|deckId|_id)":/);
   }
 });
+
+test('EDH brackets are optional, editable and cleared on format changes', async () => {
+  session = { user: { id: String(a), permissionLevel: 'user' } };
+  const body = { name: 'Bracket test', owner: 'Author', format: 'EDH', bracket: 1 };
+  const response = await route('decks/add_deck').POST(request('/', body));
+  assert.equal(response.status, 201);
+  const { objId } = await response.json();
+  const save = (bracket, format = 'EDH') => route('decks/[deck_id]/settings').POST(
+    request('/', { ...body, format, bracket }), params({ deck_id: objId }));
+  const read = async () => (await decks.getDeckOverviews(a)).find(d => String(d._id) === objId).bracket;
+  assert.equal(await read(), 1);
+  await save(5);
+  assert.equal(await read(), 5);
+  await save(null);
+  assert.equal(await read(), undefined);
+  await save(3);
+  await save(undefined, 'Modern');
+  assert.equal(await read(), undefined);
+  for (const value of [0, 6, 2.5, '1']) {
+    await assert.rejects(decks.addDeck(a, 'Invalid', null, 'Author', 'EDH', null, false, true, value), /bracket/);
+  }
+  await assert.rejects(decks.addDeck(a, 'Invalid', null, 'Author', 'Modern', null, false, true, 1), /bracket/);
+});

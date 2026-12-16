@@ -1,5 +1,7 @@
 "use client";
 
+import EdhBracketSelect from "@/components/EdhBracketSelect";
+import { isEdh } from "@/utils/edhBracket";
 import authorization from "@/authorization";
 import RegalsMagicHeader from "@/components/RegalsMagicHeader";
 import { useSession } from "next-auth/react";
@@ -29,6 +31,7 @@ export default function NewDeck() {
   const [name, setName] = useState("");
   const [link, setLink] = useState("");
   const [owner, setOwner] = useState("");
+  const [bracket, setBracket] = useState<number | null>(null);
   const [format, setFormat] = useState("");
   const [colorId, setColorId] = useState("");
   const [mainForColorIdentity, setMainForColorIdentity] = useState(false);
@@ -71,6 +74,7 @@ export default function NewDeck() {
           link,
           owner,
           format,
+          bracket: isEdh(format) ? bracket : null,
           colorId,
           mainForColorIdentity,
           together,
@@ -157,6 +161,8 @@ export default function NewDeck() {
               placeholder="https://moxfield.com/decks/..."
             />
           </label>
+
+          {isEdh(format) && <EdhBracketSelect value={bracket} onChange={setBracket} />}
 
           <div>
             <span className="mb-2 block text-sm font-medium">Color identity</span>

@@ -1,4 +1,5 @@
 import type { InventoryCard } from "@/types/card";
+import { isEdh, validateBracket } from "@/utils/edhBracket";
 import { ownedFilter, requireUserId } from "@/data/ownership";
 import { bulkCards, coolCards, decks, tradeBinder } from "@/config/mongoCollections";
 import gameData from "@/data/games";
@@ -17,6 +18,7 @@ const addDeck = async (
   colorId: string | null,
   mainForColorIdentity: boolean = false,
   together: boolean = true,
+  bracket?: number | null,
 ) => {
   requireUserId(userId);
   name = validation.verifyStr(name, `name`);
@@ -25,7 +27,9 @@ const addDeck = async (
   if (typeof mainForColorIdentity !== "boolean") throw new Error("mainForColorIdentity must be a boolean");
   if (typeof together !== "boolean") throw new Error("together must be a boolean");
 
+  validateBracket(format, bracket);
   const newDeck: Deck = {
+    ...(bracket != null && { bracket }),
     userId,
     owner,
     name,
@@ -122,6 +126,7 @@ const updateDeckSettings = async (
   together: boolean = true,
   isPublic?: boolean,
   publicOptions?: Deck["publicOptions"],
+  bracket?: number | null,
 ) => {
   requireUserId(userId);
   if (!ObjectId.isValid(deckId)) throw new Error("deckId invalid");
@@ -140,7 +145,9 @@ const updateDeckSettings = async (
     throw new Error("Public deck options must be booleans");
   }
 
+  validateBracket(format, bracket);
   const deckUpdate: Partial<Deck> = {
+    ...(bracket != null && { bracket }),
     ...(publicOptions && { publicOptions: {
       proxies: publicOptions.proxies,
       maybeboards: publicOptions.maybeboards,
@@ -163,6 +170,7 @@ const updateDeckSettings = async (
   const unsetFields: Record<string, ""> = {};
   if (!link) unsetFields.link = "";
   if (!colorId) unsetFields.colorId = "";
+  if (bracket === null || !isEdh(format)) unsetFields.bracket = "";
 
   const deckCollection: Collection<Deck> = await decks();
   const result = await deckCollection.updateOne(
