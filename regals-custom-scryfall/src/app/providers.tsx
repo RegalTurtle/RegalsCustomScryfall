@@ -7,7 +7,9 @@ function AccountBoundary({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
   const pathname = usePathname();
   const router = useRouter();
-  const privatePage = /^\/(decks|collection|games|settings)(\/|$)/.test(pathname);
+  // The deck detail page enforces visibility on the server. All subpages stay private.
+  const deckDetail = /^\/decks\/[a-f0-9]{24}\/?$/i.test(pathname);
+  const privatePage = !deckDetail && /^\/(decks|collection|games|settings)(\/|$)/.test(pathname);
   const id = session?.user?.id;
   useEffect(() => {
     if (privatePage && status !== "loading" && !id) router.replace("/login");

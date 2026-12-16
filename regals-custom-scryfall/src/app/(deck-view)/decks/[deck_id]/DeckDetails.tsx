@@ -1,5 +1,6 @@
 "use client"
 
+import type deckData from "@/data/decks";
 import authorization from "@/authorization";
 import CardAddSystem from "@/components/CardAddSystem";
 import CardEditModal from "@/components/CardEditModal";
@@ -49,7 +50,7 @@ type DeckSection = "cards" | "sideboard" | "maybeboard" | "wishlist";
 type GameBreakdownColumn = {
   key: string;
   label: string;
-  games: SerializedGame[];
+  games: DisplayGame[];
   expectedWinRate: number | null;
 };
 
@@ -151,7 +152,7 @@ function formatPercent(value: number | null): string {
   return value === null ? "N/A" : `${value.toFixed(2)}%`;
 }
 
-function getWinPercent(games: SerializedGame[]): number | null {
+function getWinPercent(games: DisplayGame[]): number | null {
   if (games.length === 0) return null;
   const wins = games.filter(game => game.result === "win").length;
   return (wins / games.length) * 100;
@@ -167,7 +168,7 @@ function findCard(cards: Card[], cardName: string | null): Card | undefined {
   return cards.find(card => card.name === cardName);
 }
 
-function findPlannedSwapSourceSection(deck: Deck, cardName: string): Exclude<DeckSection, "cards"> {
+function findPlannedSwapSourceSection(deck: DeckDetailsData, cardName: string): Exclude<DeckSection, "cards"> {
   if (deck.maybeboard.some(card => card.name === cardName)) return "maybeboard";
   if (deck.wishlist.some(card => card.name === cardName)) return "wishlist";
   if (deck.sideboard.some(card => card.name === cardName)) return "sideboard";
@@ -338,12 +339,23 @@ function buildCardFromScryfall(card: ScryfallCard): Card {
   };
 }
 
-export default function Decks() {
-  const { data: session, status } = useSession();
+type DisplayGame = Pick<SerializedGame, "date" | "format" | "result" | "numPlayers" | "turnNumber"> &
+  Partial<Pick<SerializedGame, "_id" | "notes">>;
+type DeckDetailsData = Pick<Deck, "_id" | "name" | "format" | "owner" | "isPublic" | "link" |
+  "notes" | "cards" | "sideboard" | "wishlist" | "maybeboard"> & { changes: Pick<Deck["changes"][number], "cardIn" | "cardOut">[] };
+type PublicDeck = NonNullable<Awaited<ReturnType<typeof deckData.findPublicDeck>>>;
+
+function displayCard(card: PublicDeck["cards"][number]): Card {
+  return { ...card, proxy: card.proxy === true, updatedAt: null };
+}
+
+export default function DeckDetails({ publicDeck }: { publicDeck?: PublicDeck }) {
+  const { data: account } = useSession();
+  const session = publicDeck ? null : account;
 
   const { deck_id: routeDeckId } = useParams();
   const deckId = Array.isArray(routeDeckId) ? routeDeckId[0] : routeDeckId;
-  const [ deck, setDeck ] = useState<Deck | null>(null);
+  const [ deck, setDeck ] = useState<DeckDetailsData | null>(null);
   const [ piles, setPiles ] = useState<CardPile[] | null>(null);
   const [ sidePiles, setSidePiles ] = useState<CardPile[] | null>(null);
   const [ maybePiles, setMaybePiles ] = useState<CardPile[] | null>(null);
@@ -379,7 +391,7 @@ export default function Decks() {
   const [ dropError, setDropError ] = useState("");
   const [ cardGroupMode, setCardGroupMode ] = useState<CardGroupMode>("tags");
   const [ cardSortMode, setCardSortMode ] = useState<CardSortMode>("cmc");
-  const [recentGames, setRecentGames] = useState<SerializedGame[]>([]);
+  const [recentGames, setRecentGames] = useState<DisplayGame[]>([]);
   const [showAddGame, setShowAddGame] = useState(false);
   const [gamesRevision, setGamesRevision] = useState(0);
   const [gamesError, setGamesError] = useState("");
@@ -388,7 +400,7 @@ export default function Decks() {
   const [deckLoadedForId, setDeckLoadedForId] = useState<string | null>(null);
 
   const performanceCards = deck ? [...deck.cards, ...deck.sideboard, ...deck.maybeboard, ...deck.wishlist] : [];
-  const { enabled: showPerformance, summaries: performanceSummaries } = useCardPerformanceMarkers(performanceCards, deckId);
+  const { enabled: showPerformance, summaries: performanceSummaries } = useCardPerformanceMarkers(performanceCards, publicDeck ? undefined : deckId);
 
   const performanceMarkerForName = (cardName: string | null) => {
     const card = findCard(performanceCards, cardName);
@@ -472,7 +484,24 @@ export default function Decks() {
       }
     };
 
-    const fetchDeck  = async () => {
+    if (publicDeck) {
+      const cards = publicDeck.cards.map(displayCard);
+      const sideboard = (publicDeck.sideboard ?? []).map(displayCard);
+      const maybeboard = (publicDeck.maybeboard ?? []).map(displayCard);
+      const wishlist = (publicDeck.wishlist ?? []).map(displayCard);
+      setDeck({ ...publicDeck, cards, sideboard, isPublic: true, notes: "",
+        changes: publicDeck.changes ?? [], maybeboard, wishlist });
+      setMaybePiles(publicDeck.maybeboard ? groupCards(maybeboard) : null);
+      setWishPiles(publicDeck.wishlist ? groupCards(wishlist) : null);
+      setRecentGames(publicDeck.games ?? []);
+      setGameStats(publicDeck.stats ?? null);
+      setPiles(groupCards(cards));
+      setSidePiles(groupCards(sideboard));
+      setLoadingDeck(false);
+      return;
+    }
+
+    const fetchDeck = async () => {
       try {
         const res = await fetch(`/api/decks/${deckId}`);
         if (!res.ok) throw new Error(`Failed to fetch deck`);
@@ -498,7 +527,7 @@ export default function Decks() {
     }
 
     fetchDeck();
-  }, [ deckId, update, cardGroupMode, cardSortMode ]);
+  }, [ deckId, update, cardGroupMode, cardSortMode, publicDeck ]);
 
   const syncGameChangerCards = async () => {
     if (!deck) return;
@@ -543,7 +572,7 @@ export default function Decks() {
   };
 
   useEffect(() => {
-    if (!deckId || deckLoadedForId !== deckId) return;
+    if (publicDeck || !deckId || deckLoadedForId !== deckId) return;
 
     const url = `/api/games?deckId=${encodeURIComponent(deckId)}`;
     const controller = new AbortController();
@@ -566,7 +595,7 @@ export default function Decks() {
 
     fetchDeckGames();
     return () => controller.abort();
-  }, [deckId, deckLoadedForId, gamesRevision]);
+  }, [deckId, deckLoadedForId, gamesRevision, publicDeck]);
 
   if (loadingDeck) return <p>Loading...</p>;
   if (!deck) return <p>Deck not found</p>;
@@ -625,6 +654,7 @@ export default function Decks() {
   const addDroppedCard = async (event: DragEvent, collectionType: CollectionTypeOption) => {
     event.preventDefault();
     setDragTarget(null);
+    if (publicDeck) return;
     setDropError("");
 
     try {
@@ -825,7 +855,7 @@ export default function Decks() {
         className={`text-center rounded ${dropTargetClass(`decks+${deckId}`)}`}
         onDragOver={(e) => {
           e.preventDefault();
-          setDragTarget(`decks+${deckId}`);
+          if (!publicDeck) setDragTarget(`decks+${deckId}`);
         }}
         onDragLeave={() => setDragTarget(null)}
         onDrop={(e) => addDroppedCard(e, `decks+${deckId}`)}
@@ -933,7 +963,7 @@ export default function Decks() {
         }
         <CardPiles 
           piles={piles}
-           deckId={deckId}
+           deckId={publicDeck ? undefined : deckId}
           setSelectedCard={(card) => selectCardFromCollection(card, `decks+${deckId}`)}
           setHoveredCard={setHoveredCard}
           availableProxyKeys={availableProxyKeys}
@@ -949,7 +979,7 @@ export default function Decks() {
         className={`text-center rounded ${dropTargetClass(`decks+sideboard+${deckId}`)}`}
         onDragOver={(e) => {
           e.preventDefault();
-          setDragTarget(`decks+sideboard+${deckId}`);
+          if (!publicDeck) setDragTarget(`decks+sideboard+${deckId}`);
         }}
         onDragLeave={() => setDragTarget(null)}
         onDrop={(e) => addDroppedCard(e, `decks+sideboard+${deckId}`)}
@@ -967,7 +997,7 @@ export default function Decks() {
         }
         <CardPiles 
           piles={sidePiles}
-          deckId={deckId}
+          deckId={publicDeck ? undefined : deckId}
           setSelectedCard={(card) => selectCardFromCollection(card, `decks+sideboard+${deckId}`)}
           setHoveredCard={setHoveredCard}
           highlightGameChangerCards={highlightGameChangers}
@@ -975,6 +1005,7 @@ export default function Decks() {
         /> 
       </div>) }
 
+      {(!publicDeck || publicDeck.changes) && (
       <div className="mx-auto mb-6 w-full max-w-4xl px-4 text-center">
         <p className="text-lg ml-5">Planned Swaps</p>
 
@@ -1112,11 +1143,13 @@ export default function Decks() {
         </div>
       </div>
 
+      )}
+
       { maybePiles && (<div 
         className={`text-center rounded ${dropTargetClass(`decks+maybeboard+${deckId}`)}`}
         onDragOver={(e) => {
           e.preventDefault();
-          setDragTarget(`decks+maybeboard+${deckId}`);
+          if (!publicDeck) setDragTarget(`decks+maybeboard+${deckId}`);
         }}
         onDragLeave={() => setDragTarget(null)}
         onDrop={(e) => addDroppedCard(e, `decks+maybeboard+${deckId}`)}
@@ -1134,7 +1167,7 @@ export default function Decks() {
         }
         <CardPiles 
           piles={maybePiles}
-          deckId={deckId}
+          deckId={publicDeck ? undefined : deckId}
           setSelectedCard={(card) => selectCardFromCollection(card, `decks+maybeboard+${deckId}`)}
           setHoveredCard={setHoveredCard}
           highlightCardNames={isEdhDeck ? mainDeckCardNames : []}
@@ -1148,7 +1181,7 @@ export default function Decks() {
         className={`text-center rounded ${dropTargetClass(`decks+wishlist+${deckId}`)}`}
         onDragOver={(e) => {
           e.preventDefault();
-          setDragTarget(`decks+wishlist+${deckId}`);
+          if (!publicDeck) setDragTarget(`decks+wishlist+${deckId}`);
         }}
         onDragLeave={() => setDragTarget(null)}
         onDrop={(e) => addDroppedCard(e, `decks+wishlist+${deckId}`)}
@@ -1166,7 +1199,7 @@ export default function Decks() {
         }
         <CardPiles 
           piles={wishPiles}
-          deckId={deckId}
+          deckId={publicDeck ? undefined : deckId}
           setSelectedCard={(card) => selectCardFromCollection(card, `decks+wishlist+${deckId}`)}
           setHoveredCard={setHoveredCard}
           highlightCardNames={isEdhDeck ? mainDeckCardNames : []}
@@ -1272,6 +1305,7 @@ export default function Decks() {
         </div>
       </section>
 
+      {(!publicDeck || publicDeck.games) && <>
       <section className="mx-auto mb-6 mt-4 w-full max-w-7xl px-4 text-left">
         <div className="rounded bg-teal-950/40 p-4 text-teal-50">
           <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -1288,12 +1322,12 @@ export default function Decks() {
               )}
             </div>
             <div className="flex gap-2">
-              <a
+              {!publicDeck && <a
                 href={`/games?deckId=${deckId}`}
                 className="rounded bg-teal-100 px-3 py-1 text-sm text-teal-950 hover:bg-white"
               >
                 View Games
-              </a>
+              </a>}
               {deckId && session && authorization.canAddGames(session.user?.permissionLevel) && (
                 <button
                   type="button"
@@ -1364,12 +1398,12 @@ export default function Decks() {
                     <th className="px-3 py-2">Result</th>
                     <th className="px-3 py-2">Players</th>
                     <th className="px-3 py-2">Turn</th>
-                    <th className="px-3 py-2">Notes</th>
+                    {!publicDeck && <th className="px-3 py-2">Notes</th>}
                   </tr>
                 </thead>
                 <tbody>
-                  {recentGames.map(game => (
-                    <tr key={game._id} className="border-b border-teal-800/70 last:border-0">
+                  {recentGames.map((game, index) => (
+                    <tr key={game._id ?? index} className="border-b border-teal-800/70 last:border-0">
                       <td className="px-3 py-2">{game.date}</td>
                       <td className="px-3 py-2">{game.format}</td>
                       <td className="px-3 py-2">
@@ -1379,9 +1413,9 @@ export default function Decks() {
                       </td>
                       <td className="px-3 py-2">{game.numPlayers}</td>
                       <td className="px-3 py-2">{game.turnNumber ?? ""}</td>
-                      <td className="max-w-md px-3 py-2">
+                      {!publicDeck && <td className="max-w-md px-3 py-2">
                         <p className="whitespace-pre-wrap">{game.notes}</p>
-                      </td>
+                      </td>}
                     </tr>
                   ))}
                 </tbody>
@@ -1400,6 +1434,8 @@ export default function Decks() {
         />
       )}
 
+      </>}
+
       {hoveredCard && (
         <aside className="fixed left-[calc((100vw-1468px)/2-22rem)] top-32 z-40 hidden w-80 rounded bg-gray-900/95 p-3 text-white shadow-xl min-[2200px]:block">
           <img
@@ -1415,6 +1451,18 @@ export default function Decks() {
         </aside>
       )}
 
+      {publicDeck && selectedCard && (
+        <button
+          type="button"
+          aria-label="Close card preview"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-5"
+          onClick={() => setSelectedCard(null)}
+        >
+          <img src={selectedCard.image} alt={selectedCard.name} className="max-h-full rounded-2xl" />
+        </button>
+      )}
+
+      {!publicDeck && <>
       {selectedCard && selectedCardCollectionType && (
         <CardEditModal
           card={selectedCard}
@@ -1475,6 +1523,7 @@ export default function Decks() {
         sendUpdate={sendUpdate}
         collection_type={`decks+wishlist+${deckId}`}
       />
+      </>}
     </div>
   )
 }

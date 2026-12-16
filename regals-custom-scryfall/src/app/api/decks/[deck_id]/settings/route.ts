@@ -24,6 +24,8 @@ export async function POST(
       Boolean(body.mainForColorIdentity),
       body.notes ?? "",
       body.together !== false,
+      body.isPublic,
+      body.publicOptions,
     );
 
     return NextResponse.json({ message: "Deck settings updated" }, { status: 200 });

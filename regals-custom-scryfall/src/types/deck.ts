@@ -1,7 +1,15 @@
 import { ObjectId } from "mongodb";
 import { Card, DeckChange, Game } from "@/types";
 
+export interface PublicDeckOptions {
+  proxies: boolean;
+  maybeboards: boolean;
+  plannedSwaps: boolean;
+  games: boolean;
+}
+
 export interface Deck {
+  publicOptions?: PublicDeckOptions;
   userId: ObjectId;
   /** Descriptive attribution; never used for authorization. */
   _id?: ObjectId;
@@ -22,5 +30,6 @@ export interface Deck {
   sideboard: Card[];
   maybeboard: Card[];
   wishlist: Card[];
+  isPublic?: boolean;
   together: boolean;
 }

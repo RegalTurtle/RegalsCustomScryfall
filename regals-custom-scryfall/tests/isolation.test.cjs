@@ -387,3 +387,58 @@ test('rebased main features preserve behavior and reject foreign ownership', asy
   await assert.rejects(games.updateGame(a, gameId, { ...gameInput, deckId: foreignId }), /not found/);
   await assert.rejects(games.updateGame(b, gameId, gameInput), /not found/);
 });
+
+test('only owners can publish and revoke a limited public deck list', async () => {
+  const id = String(await addDeck(a));
+  const publish = (user, value) => decks.updateDeckSettings(user, id, 'Shared', null, 'Author', 'Commander', null, false, 'Private', true, value);
+  assert.equal(await decks.findPublicDeck(id), null);
+  await assert.rejects(publish(b, true), /not found/);
+  await assert.rejects(publish(a, 'true'), /boolean/);
+  await publish(a, true);
+  assert.equal(await decks.ownsDeck(a, id), true);
+  assert.equal(await decks.ownsDeck(b, id), false);
+  const { updatedAt, proxy, ...visibleCard } = baseCard;
+  assert.deepEqual(await decks.findPublicDeck(id), {
+    name: 'Shared', owner: 'Author', format: 'Commander',
+    cards: [{ ...visibleCard, image: 'https://api.scryfall.com/cards/tst/1?format=image', tag: undefined, quant: 1 }], sideboard: [],
+  });
+  assert.equal(await decks.findDeckByMongoId(b, id), null);
+  await publish(a, false);
+  assert.equal(await decks.findPublicDeck(id), null);
+});
+
+test('public sections are independently opt-in and settings stay owner-only', async () => {
+  const _id = await addDeck(a);
+  const deckId = String(_id);
+  await db.collection('decks').updateOne({ _id }, { $set: {
+    maybeboard: [{ ...baseCard, name: 'Physical', proxy: true }],
+    wishlist: [{ ...baseCard, name: 'Online' }],
+    changes: [{ cardIn: 'Physical', cardOut: 'Test Card', date: new Date() }],
+  } });
+  await games.addGame(a, { ...gameInput, deckId, notes: 'Private game note' });
+  const save = publicOptions => route('decks/[deck_id]/settings').POST(request('/', {
+    name: 'Test', owner: 'Author', format: 'Commander', isPublic: true, publicOptions,
+  }), params({ deck_id: deckId }));
+  const all = { proxies: true, maybeboards: true, plannedSwaps: true, games: true };
+  session = null;
+  assert.equal((await save(all)).status, 401);
+  session = { user: { id: String(b), permissionLevel: 'user' } };
+  assert.equal((await save(all)).status, 400);
+  session = { user: { id: String(a), permissionLevel: 'user' } };
+  assert.equal((await save({ ...all, games: 'true' })).status, 400);
+  assert.equal(await decks.findPublicDeck(deckId), null);
+  for (let mask = 0; mask < 16; mask++) {
+    const options = Object.fromEntries(Object.keys(all).map((key, i) => [key, Boolean(mask & (1 << i))]));
+    assert.equal((await save(options)).status, 200);
+    const view = await decks.findPublicDeck(deckId);
+    assert.equal(view.cards[0].proxy, options.proxies ? true : undefined);
+    assert.equal(view.cards[0].image === baseCard.image, options.proxies);
+    assert.equal(view.maybeboard?.[0].name, options.maybeboards ? 'Physical' : undefined);
+    assert.equal(view.maybeboard?.[0].proxy, options.maybeboards && options.proxies ? true : undefined);
+    assert.equal(view.wishlist?.[0].name, options.maybeboards ? 'Online' : undefined);
+    assert.equal(view.changes?.[0].cardIn, options.plannedSwaps ? 'Physical' : undefined);
+    assert.equal(view.games?.length, options.games ? 1 : undefined);
+    assert.equal(view.stats?.wins, options.games ? 1 : undefined);
+    assert.doesNotMatch(JSON.stringify(view), /Private game note|"(userId|deckId|_id)":/);
+  }
+});

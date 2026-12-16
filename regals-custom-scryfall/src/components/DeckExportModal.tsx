@@ -5,10 +5,12 @@ import { useMemo, useState } from "react";
 
 type ExportType = "text" | "moxfield" | "planned-swaps";
 
+type ExportDeck = Pick<Deck, "name" | "cards" | "sideboard" | "maybeboard" | "wishlist"> & { changes: Pick<Deck["changes"][number], "cardIn" | "cardOut">[] };
+
 type DeckExportModalProps = {
   show: boolean;
   onClose: () => void;
-  deck: Deck;
+  deck: ExportDeck;
 };
 
 type ExportOptions = {
@@ -88,7 +90,7 @@ function formatCardLine(card: Card, options: ExportOptions): string {
   return parts.join(" ");
 }
 
-function applyPlannedSwaps(deck: Deck): { cards: Card[]; warnings: string[] } {
+function applyPlannedSwaps(deck: ExportDeck): { cards: Card[]; warnings: string[] } {
   const cards = deck.cards.map(card => ({ ...card, tag: card.tag ? [...card.tag] : undefined }));
   const swapSources = [...deck.maybeboard, ...deck.wishlist, ...deck.sideboard];
   const warnings: string[] = [];

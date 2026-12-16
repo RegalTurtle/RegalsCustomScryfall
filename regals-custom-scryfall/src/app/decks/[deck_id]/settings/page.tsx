@@ -7,6 +7,13 @@ import { useSession } from "next-auth/react";
 import { redirect, useParams, useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 
+const sharingOptions = [
+  ["proxies", "Show which cards are proxies"],
+  ["maybeboards", "Show physical and online maybeboards"],
+  ["plannedSwaps", "Show planned swaps, including card names even when maybeboards are hidden"],
+  ["games", "Show game results and statistics (notes stay private)"],
+] as const;
+
 const colorOptions = [
   { id: "W", label: "W", className: "bg-[#f8f0d8] text-black" },
   { id: "U", label: "U", className: "bg-[#4aa3df] text-white" },
@@ -38,6 +45,10 @@ export default function DeckSettings() {
   const [mainForColorIdentity, setMainForColorIdentity] = useState(false);
   const [notes, setNotes] = useState("");
   const [together, setTogether] = useState(true);
+  const [publicOptions, setPublicOptions] = useState({
+    proxies: false, maybeboards: false, plannedSwaps: false, games: false,
+  });
+  const [isPublic, setIsPublic] = useState(false);
 
   useEffect(() => {
     if (!deckId) return;
@@ -56,6 +67,13 @@ export default function DeckSettings() {
         setMainForColorIdentity(Boolean(foundDeck.mainForColorIdentity));
         setNotes(foundDeck.notes ?? "");
         setTogether(foundDeck.together !== false);
+        setPublicOptions({
+          proxies: foundDeck.publicOptions?.proxies === true,
+          maybeboards: foundDeck.publicOptions?.maybeboards === true,
+          plannedSwaps: foundDeck.publicOptions?.plannedSwaps === true,
+          games: foundDeck.publicOptions?.games === true,
+        });
+        setIsPublic(foundDeck.isPublic === true);
       } catch (error) {
         setError(error instanceof Error ? error.message : "Failed to fetch deck");
       } finally {
@@ -107,6 +125,8 @@ export default function DeckSettings() {
           mainForColorIdentity,
           notes,
           together,
+          isPublic,
+          publicOptions,
         }),
       });
 
@@ -142,6 +162,46 @@ export default function DeckSettings() {
               {error}
             </p>
           )}
+
+          <div className="space-y-4 rounded border border-teal-200 bg-teal-50 p-4">
+            <label className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                role="switch"
+                checked={isPublic}
+                onChange={event => setIsPublic(event.target.checked)}
+                className="mt-1 h-5 w-5 shrink-0 accent-teal-800"
+              />
+              <span>
+                <span className="block font-semibold">Public deck</span>
+                <span className="block text-sm text-gray-700">
+                  Anyone visiting this deck’s URL can see the name, attribution, format, main deck and sideboard
+                  without signing in. Only you can edit the deck.
+                </span>
+              </span>
+            </label>
+
+            {isPublic && (
+              <fieldset className="space-y-3 border-t border-teal-200 pt-3">
+                <legend className="pr-3 font-medium">Also show visitors</legend>
+                {sharingOptions.map(([key, label]) => (
+                  <label key={key} className="flex items-start gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      className="h-5 w-5 shrink-0 accent-teal-800"
+                      checked={publicOptions[key]}
+                      onChange={event => {
+                        const checked = event.target.checked;
+                        setPublicOptions(current => ({ ...current, [key]: checked }));
+                      }}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          </div>
 
           <label className="block">
             <span className="mb-1 block text-sm font-medium">Deck name</span>

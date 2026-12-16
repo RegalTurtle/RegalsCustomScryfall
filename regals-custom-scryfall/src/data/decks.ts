@@ -31,6 +31,7 @@ const addDeck = async (
     name,
     cards: [],
     changes: [],
+    isPublic: false,
     lastUpdate: new Date(),
     notes: "",
     format,
@@ -119,6 +120,8 @@ const updateDeckSettings = async (
   mainForColorIdentity: boolean,
   notes: string = "",
   together: boolean = true,
+  isPublic?: boolean,
+  publicOptions?: Deck["publicOptions"],
 ) => {
   requireUserId(userId);
   if (!ObjectId.isValid(deckId)) throw new Error("deckId invalid");
@@ -129,7 +132,22 @@ const updateDeckSettings = async (
   if (typeof mainForColorIdentity !== "boolean") throw new Error("mainForColorIdentity must be a boolean");
   if (typeof together !== "boolean") throw new Error("together must be a boolean");
 
+  if (isPublic !== undefined && typeof isPublic !== "boolean") throw new Error("isPublic must be a boolean");
+
+  if (publicOptions !== undefined && (!publicOptions ||
+    [publicOptions.proxies, publicOptions.maybeboards, publicOptions.plannedSwaps, publicOptions.games]
+      .some(value => typeof value !== "boolean"))) {
+    throw new Error("Public deck options must be booleans");
+  }
+
   const deckUpdate: Partial<Deck> = {
+    ...(publicOptions && { publicOptions: {
+      proxies: publicOptions.proxies,
+      maybeboards: publicOptions.maybeboards,
+      plannedSwaps: publicOptions.plannedSwaps,
+      games: publicOptions.games,
+    } }),
+    ...(isPublic !== undefined && { isPublic }),
     name,
     owner,
     format,
@@ -826,7 +844,65 @@ const removePlannedChange = async (
   );
 }
 
+const ownsDeck = async (userId: ObjectId, deckId: string) => {
+  if (!ObjectId.isValid(deckId)) return false;
+  const collection = await decks();
+  return Boolean(await collection.findOne(
+    ownedFilter(userId, { _id: new ObjectId(deckId) }),
+    { projection: { _id: 1 } }
+  ));
+};
+
+const findPublicDeck = async (deckId: string) => {
+  if (!ObjectId.isValid(deckId)) return null;
+  const collection = await decks();
+  const deck = await collection.findOne(
+    { _id: new ObjectId(deckId), isPublic: true },
+    { projection: {
+      userId: 1, name: 1, owner: 1, format: 1, publicOptions: 1,
+      cards: 1, sideboard: 1, maybeboard: 1, wishlist: 1, changes: 1,
+    } }
+  );
+  if (!deck) return null;
+
+  // Only these fields may cross the server/client boundary.
+  const options = deck.publicOptions;
+  const publicCard = (card: Card) => ({
+    name: card.name, quant: card.quant, set: card.set, cn: card.cn,
+    // A custom image URL can itself identify a proxy. Use the same fallback for all cards.
+    image: options?.proxies === true || card.image?.startsWith("https://cards.scryfall.io/")
+      ? card.image
+      : `https://api.scryfall.com/cards/${encodeURIComponent(card.set)}/${encodeURIComponent(card.cn)}?format=image`,
+    tag: card.tag, type: card.type, cmc: card.cmc,
+    color: card.color, color_identity: card.color_identity, oracle: card.oracle, foil: card.foil,
+    ...(options?.proxies === true && { proxy: card.proxy }),
+  });
+  const games = options?.games === true
+    ? await gameData.getGames(deck.userId, { deckId })
+    : undefined;
+
+  return {
+    name: deck.name, owner: deck.owner, format: deck.format,
+    cards: deck.cards.map(publicCard),
+    sideboard: (deck.sideboard ?? []).map(publicCard),
+    ...(options?.maybeboards === true && {
+      maybeboard: (deck.maybeboard ?? []).map(publicCard),
+      wishlist: (deck.wishlist ?? []).map(publicCard),
+    }),
+    ...(options?.plannedSwaps === true && {
+      changes: (deck.changes ?? []).map(({ cardIn, cardOut }) => ({ cardIn, cardOut })),
+    }),
+    ...(games && {
+      games: games.map(({ date, format, result, numPlayers, turnNumber }) =>
+        ({ date, format, result, numPlayers, turnNumber })),
+      stats: gameData.getGameStats(games),
+    }),
+  };
+};
+
 export default {
+  ownsDeck,
+  findPublicDeck,
   addDeck,
   findDeckByMongoId,
   getAllDecks,
